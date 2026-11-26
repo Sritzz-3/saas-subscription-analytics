@@ -1,1 +1,7 @@
--- SaaS subscription analytics result; monthly metric definitions are documented in README.
+-- Month-over-month MRR bridge. New = first activation; reactivation = later activation after a gap.
+WITH cm AS (
+ SELECT c.customer_id,cal.month,COALESCE(SUM(p.mrr),0) mrr FROM customers c JOIN calendar cal ON cal.month_start>=substr(c.signup_date,1,7)||'-01'
+ LEFT JOIN subscription_periods p ON p.customer_id=c.customer_id AND p.start_date<=cal.month_start AND (p.end_date IS NULL OR p.end_date>cal.month_start) GROUP BY c.customer_id,cal.month
+), lagged AS (SELECT *,LAG(mrr,1,0) OVER(PARTITION BY customer_id ORDER BY month) prev_mrr, MAX(CASE WHEN mrr>0 THEN 1 ELSE 0 END) OVER(PARTITION BY customer_id ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) seen_before FROM cm),
+ movements AS (SELECT *,CASE WHEN prev_mrr=0 AND mrr>0 AND COALESCE(seen_before,0)=0 THEN mrr ELSE 0 END new_mrr,CASE WHEN prev_mrr=0 AND mrr>0 AND COALESCE(seen_before,0)=1 THEN mrr ELSE 0 END reactivation_mrr,CASE WHEN prev_mrr>0 AND mrr>prev_mrr THEN mrr-prev_mrr ELSE 0 END expansion_mrr,CASE WHEN prev_mrr>mrr AND mrr>0 THEN prev_mrr-mrr ELSE 0 END contraction_mrr,CASE WHEN prev_mrr>0 AND mrr=0 THEN prev_mrr ELSE 0 END churned_mrr FROM lagged)
+SELECT month,SUM(prev_mrr) opening_mrr,SUM(new_mrr) new_mrr,SUM(expansion_mrr) expansion_mrr,SUM(reactivation_mrr) reactivation_mrr,SUM(contraction_mrr) contraction_mrr,SUM(churned_mrr) churned_mrr,SUM(mrr) closing_mrr FROM movements GROUP BY month ORDER BY month;
