@@ -3,8 +3,8 @@
   "subscription_periods": 36865,
   "latest_mrr": 2643496.52,
   "latest_arr": 31721958.240000002,
-  "nrr": 1.0148850594977064,
-  "grr": 0.9972391481144656,
+  "nrr": 1.0204067632687752,
+  "grr": 1.0027608518855344,
   "monthly_logo_churn": 0.0,
   "arpa": 299.07189953614665,
   "ltv_cac": 1.1970094271449105,
@@ -13,6 +13,6 @@
   "auc_relative_improvement": null,
   "cohort_avg_auc_improvement": null,
   "max_reconciliation_difference": 0.0,
-  "runtime_seconds": 5.638315916061401,
+  "runtime_seconds": 3718.2411472797394,
   "seed": 42
 }
