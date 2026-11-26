@@ -1,0 +1,5 @@
+seed: 42
+customers: 12000
+start: '2023-01-01'
+months: 36
+gross_margin: 0.78
