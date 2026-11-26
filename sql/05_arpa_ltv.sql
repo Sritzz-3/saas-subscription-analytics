@@ -1,0 +1,1 @@
+-- SaaS subscription analytics result; monthly metric definitions are documented in README.
