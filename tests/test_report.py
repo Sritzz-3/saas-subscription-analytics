@@ -9,3 +9,7 @@ def test_generated_readme_matches_results_and_has_no_template_tokens():
     for token in ['{{','}}','TODO','TBD','p=0',"{'"]:
         assert token not in readme
     assert 'LTV:CAC proxy' not in readme
+    assert 'Survival analysis' in readme
+    assert 'Churn prediction' in readme
+    assert 'no churn prediction or survival model' not in readme.lower()
+    assert 'bootstrap' in readme.lower()
