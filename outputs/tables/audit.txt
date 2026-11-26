@@ -11,4 +11,6 @@ sql/08_segment_breakdowns.sql | implemented and executed
 src/metrics_pandas.py | independent pandas calculations
 src/reconcile.py | monthly and cohort SQL/Pandas comparison, fails above 1e-6 relative
 src/cohorts.py | monthly and quarterly cohorts, plan/channel curves
-tests | simulator, SQL/Pandas reconciliation, bridge, cohorts, report checks
+src/survival.py | Kaplan-Meier, log-rank, Cox PH, PH checks, concordance
+src/churn_model.py | customer-grouped time split, baseline/improved models, bootstrap and importance
+tests | simulator, SQL/Pandas reconciliation, bridge, cohort, censoring, leakage, split and metric checks

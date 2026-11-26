@@ -16,7 +16,206 @@
   "ltv_cac": 40.127621077681866,
   "max_reconciliation_absolute_difference": 3.725290298461914e-09,
   "max_reconciliation_relative_difference": 4.929781614522465e-15,
+  "survival_median_months": null,
+  "survival_test_concordance": 0.6027127821934883,
+  "survival_train_signup_cutoff": "2025-01",
+  "survival_logrank_tests": 17,
+  "survival_logrank_holm_significant": 5,
+  "cox_ph_violations": 0,
+  "top_hazard_ratios": [
+    {
+      "feature": "billing_cycle_monthly",
+      "hazard_ratio": 1.7286989005440894,
+      "ci_lower": 1.5523989687427209,
+      "ci_upper": 1.925020532036704,
+      "p_value": 1.991191086928264e-23
+    },
+    {
+      "feature": "company_size_smb",
+      "hazard_ratio": 1.6698000530716304,
+      "ci_lower": 1.4272981196802081,
+      "ci_upper": 1.9535037416449017,
+      "p_value": 1.5160323394453645e-10
+    },
+    {
+      "feature": "company_size_mid",
+      "hazard_ratio": 1.2833150557828477,
+      "ci_lower": 1.0872178113299926,
+      "ci_upper": 1.5147815968764209,
+      "p_value": 0.003194921110712851
+    }
+  ],
+  "churn_test_metrics": [
+    {
+      "model": "baseline_logistic",
+      "metric": "roc_auc",
+      "value": 0.5872009336897679,
+      "ci_lower": 0.5668270179077287,
+      "ci_upper": 0.6033771220373865
+    },
+    {
+      "model": "baseline_logistic",
+      "metric": "pr_auc",
+      "value": 0.10775150469597236,
+      "ci_lower": 0.0987562608922669,
+      "ci_upper": 0.11861779929619999
+    },
+    {
+      "model": "baseline_logistic",
+      "metric": "brier",
+      "value": 0.2421378390513349,
+      "ci_lower": 0.23982121377412877,
+      "ci_upper": 0.24444152261071123
+    },
+    {
+      "model": "baseline_logistic",
+      "metric": "top_decile_lift",
+      "value": 1.35720688991314,
+      "ci_lower": 1.113458072589106,
+      "ci_upper": 1.5331990666591038
+    },
+    {
+      "model": "improved_logistic",
+      "metric": "roc_auc",
+      "value": 0.5944715150669826,
+      "ci_lower": 0.5755115002391975,
+      "ci_upper": 0.612445612145063
+    },
+    {
+      "model": "improved_logistic",
+      "metric": "pr_auc",
+      "value": 0.11185261885062256,
+      "ci_lower": 0.10200636194837552,
+      "ci_upper": 0.12336187673849404
+    },
+    {
+      "model": "improved_logistic",
+      "metric": "brier",
+      "value": 0.23568568891677094,
+      "ci_lower": 0.23264757952309714,
+      "ci_upper": 0.2379905097553401
+    },
+    {
+      "model": "improved_logistic",
+      "metric": "top_decile_lift",
+      "value": 1.4805893344506982,
+      "ci_lower": 1.2928112970092034,
+      "ci_upper": 1.6495845956277235
+    },
+    {
+      "model": "improved_gradient_boosting",
+      "metric": "roc_auc",
+      "value": 0.5914758692551899,
+      "ci_lower": 0.5716471067595158,
+      "ci_upper": 0.6088405264173824
+    },
+    {
+      "model": "improved_gradient_boosting",
+      "metric": "pr_auc",
+      "value": 0.11239566334525616,
+      "ci_lower": 0.10378507510169756,
+      "ci_upper": 0.12499758957959078
+    },
+    {
+      "model": "improved_gradient_boosting",
+      "metric": "brier",
+      "value": 0.23612010819129864,
+      "ci_lower": 0.233582352982705,
+      "ci_upper": 0.23879583500639398
+    },
+    {
+      "model": "improved_gradient_boosting",
+      "metric": "top_decile_lift",
+      "value": 1.4805893344506982,
+      "ci_lower": 1.2867903218238355,
+      "ci_upper": 1.6641706588759173
+    }
+  ],
+  "churn_model_comparisons": [
+    {
+      "model": "improved_logistic",
+      "metric": "roc_auc",
+      "baseline": 0.5872009336897679,
+      "model_value": 0.5944715150669826,
+      "relative_improvement": 0.012381760586668143,
+      "improvement_ci_lower": -0.005887335126018282,
+      "improvement_ci_upper": 0.03466586892966489
+    },
+    {
+      "model": "improved_logistic",
+      "metric": "pr_auc",
+      "baseline": 0.10775150469597236,
+      "model_value": 0.11185261885062256,
+      "relative_improvement": 0.03806085275766449,
+      "improvement_ci_lower": -0.018298427205628003,
+      "improvement_ci_upper": 0.10840580533494436
+    },
+    {
+      "model": "improved_logistic",
+      "metric": "brier",
+      "baseline": 0.2421378390513349,
+      "model_value": 0.23568568891677094,
+      "relative_improvement": 0.026646599969020374,
+      "improvement_ci_lower": 0.02235578372994585,
+      "improvement_ci_upper": 0.03048210216269607
+    },
+    {
+      "model": "improved_logistic",
+      "metric": "top_decile_lift",
+      "baseline": 1.35720688991314,
+      "model_value": 1.4805893344506982,
+      "relative_improvement": 0.09090909090909093,
+      "improvement_ci_lower": -0.049219825181327795,
+      "improvement_ci_upper": 0.3077800829875518
+    },
+    {
+      "model": "improved_gradient_boosting",
+      "metric": "roc_auc",
+      "baseline": 0.5872009336897679,
+      "model_value": 0.5914758692551899,
+      "relative_improvement": 0.007280192043564719,
+      "improvement_ci_lower": -0.01938655396695691,
+      "improvement_ci_upper": 0.032236555902585354
+    },
+    {
+      "model": "improved_gradient_boosting",
+      "metric": "pr_auc",
+      "baseline": 0.10775150469597236,
+      "model_value": 0.11239566334525616,
+      "relative_improvement": 0.04310063847727777,
+      "improvement_ci_lower": -0.04525502788547265,
+      "improvement_ci_upper": 0.13094340854544445
+    },
+    {
+      "model": "improved_gradient_boosting",
+      "metric": "brier",
+      "baseline": 0.2421378390513349,
+      "model_value": 0.23612010819129864,
+      "relative_improvement": 0.024852500887977542,
+      "improvement_ci_lower": 0.018599679550168113,
+      "improvement_ci_upper": 0.031616252908030294
+    },
+    {
+      "model": "improved_gradient_boosting",
+      "metric": "top_decile_lift",
+      "baseline": 1.35720688991314,
+      "model_value": 1.4805893344506982,
+      "relative_improvement": 0.09090909090909093,
+      "improvement_ci_lower": -0.06518458197611296,
+      "improvement_ci_upper": 0.290213112271936
+    }
+  ],
+  "cohort_average_relative_improvement": {
+    "improved_logistic": 0.01023923702275543,
+    "improved_gradient_boosting": 0.012481591237116105
+  },
+  "test_model": "improved_logistic",
+  "split_customer_counts": {
+    "test": 4904,
+    "train": 2216,
+    "validation": 1027
+  },
   "seed": 42,
-  "runtime_seconds": 28.52174645800551,
+  "runtime_seconds": 74.2655235409984,
   "sql_pandas_tolerance": 1e-06
 }

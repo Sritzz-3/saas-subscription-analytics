@@ -2,7 +2,7 @@
 
 ![MIT](https://img.shields.io/badge/License-MIT-green.svg) ![CI](https://github.com/Sritzz-3/saas-subscription-analytics/actions/workflows/ci.yml/badge.svg)
 
-This run contains 12,000 simulated customers and 20,788 subscription periods. Latest MRR is $2,116,530.05 and ARR is $25,398,360.60; trailing-12-month NRR is 77.33%, GRR is 72.78%, and monthly logo churn is 2.32%. Mean channel LTV:CAC is 40.13.
+This run contains 12,000 simulated customers and 20,788 subscription periods. Latest MRR is $2,116,530.05 and ARR is $25,398,360.60; trailing-12-month NRR is 77.33%, GRR is 72.78%, and monthly logo churn is 2.32%. Mean channel LTV:CAC is 40.13. Held-out ROC-AUC was 0.587 for the baseline and 0.594 for improved logistic regression (+1.24% relative change); average signup-cohort relative AUC change was +1.02%.
 
 > **Simulated data:** all records are seeded simulations. Business assumptions live in `config.yaml`; these results demonstrate analytics methods and do not describe a real company.
 
@@ -66,13 +66,14 @@ d) The old NRR/GRR labels used a one-month adjacent ratio and were not trailing-
 | Monthly NRR / GRR | Current revenue from prior-month active cohort / prior MRR; GRR caps each account at its prior revenue |
 | Trailing-12-month NRR / GRR | Current revenue from the fixed cohort active 12 months earlier / that cohort's opening MRR; GRR excludes expansion |
 | Formula LTV | ARPA × configured gross margin / monthly revenue churn |
+| Empirical cohort LTV | Sum of observed gross-margin revenue per signup-cohort customer over fully observed 12- and 24-month windows |
 | CAC | Monthly marketing spend by channel / new signups by channel; channel LTV:CAC and payback use this CAC |
 
 ## Method
 
 ```mermaid
 flowchart LR
-A[Seeded simulation] --> B[SQLite warehouse] --> C[SQL metrics] --> D[Pandas implementation and reconciliation] --> E[Cohort retention] --> F[Dashboard and Power BI exports]
+A[Seeded simulation] --> B[SQLite warehouse] --> C[SQL metrics and Pandas reconciliation] --> D[Cohort retention] --> E[Survival analysis] --> F[Time-split churn models] --> G[Dashboard and Power BI exports]
 ```
 
 ## Results
@@ -182,17 +183,152 @@ Signup-month logo and net revenue retention matrices are in `outputs/tables/coho
 
 ![Ltv Cac Channel](outputs/figures/ltv_cac_channel.png)
 
+## Survival analysis
+
+Duration is measured from signup to the first churn event; customers active at the horizon are right-censored. If a customer reactivates after churn, survival uses the first churn event only. Log-rank p-values are shown with Holm and Bonferroni adjustments for the full set of pairwise comparisons.
+
+Overall Kaplan–Meier median survival: **not reached months**. Held-out time-split Cox concordance: **0.603**. The Cox PH check flagged **0 of 12** coefficients at the 0.05 level.
+
+#### Median survival by group
+
+| Dimension | Group | Customers | Churn events | Median survival (months) | Median defined |
+| --- | --- | --- | --- | --- | --- |
+| initial_plan | basic | 5639 | 1412 | Not reached | No |
+| initial_plan | enterprise | 1330 | 275 | Not reached | No |
+| initial_plan | pro | 5031 | 1209 | Not reached | No |
+| billing_cycle | annual | 2935 | 457 | Not reached | No |
+| billing_cycle | monthly | 9065 | 2439 | 32.0 | Yes |
+| channel | organic | 4668 | 1086 | Not reached | No |
+| channel | outbound | 2069 | 533 | 34.0 | Yes |
+| channel | paid_search | 2452 | 599 | Not reached | No |
+| channel | partner | 1474 | 331 | Not reached | No |
+| channel | referral | 1337 | 347 | Not reached | No |
+| company_size | enterprise | 836 | 92 | Not reached | No |
+| company_size | mid | 3083 | 632 | Not reached | No |
+| company_size | smb | 8081 | 2172 | 32.0 | Yes |
+
+#### Pairwise log-rank tests
+
+Showing the 20 smallest Holm-adjusted p-values; the complete set is in `outputs/tables/survival_logrank.csv`.
+
+| Dimension | Group A | Group B | Raw p-value | Holm adjusted p-value | Bonferroni adjusted p-value |
+| --- | --- | --- | --- | --- | --- |
+| billing_cycle | annual | monthly | <0.001 | <0.001 | <0.001 |
+| company_size | enterprise | smb | <0.001 | <0.001 | <0.001 |
+| company_size | mid | smb | <0.001 | <0.001 | <0.001 |
+| company_size | enterprise | mid | <0.001 | <0.001 | <0.001 |
+| initial_plan | basic | enterprise | <0.001 | 0.008 | 0.010 |
+| initial_plan | enterprise | pro | 0.008 | 0.094 | 0.133 |
+| channel | outbound | partner | 0.011 | 0.124 | 0.192 |
+| channel | partner | referral | 0.030 | 0.304 | 0.517 |
+| channel | organic | paid_search | 0.858 | 1.000 | 1.000 |
+| channel | organic | partner | 0.127 | 1.000 | 1.000 |
+| channel | organic | referral | 0.251 | 1.000 | 1.000 |
+| channel | outbound | referral | 0.840 | 1.000 | 1.000 |
+| channel | paid_search | partner | 0.208 | 1.000 | 1.000 |
+| channel | paid_search | referral | 0.242 | 1.000 | 1.000 |
+| initial_plan | basic | pro | 0.225 | 1.000 | 1.000 |
+| channel | organic | outbound | 0.117 | 1.000 | 1.000 |
+| channel | outbound | paid_search | 0.119 | 1.000 | 1.000 |
+
+#### Cox hazard ratios
+
+| Feature | Hazard ratio | 95% CI lower | 95% CI upper | p-value |
+| --- | --- | --- | --- | --- |
+| billing_cycle_monthly | 1.729 | 1.552 | 1.925 | <0.001 |
+| company_size_smb | 1.670 | 1.427 | 1.954 | <0.001 |
+| company_size_mid | 1.283 | 1.087 | 1.515 | 0.003 |
+| channel_partner | 0.898 | 0.785 | 1.028 | 0.118 |
+| channel_outbound | 1.105 | 0.986 | 1.239 | 0.084 |
+| initial_plan_enterprise | 0.926 | 0.799 | 1.072 | 0.302 |
+| discount_flag | 1.062 | 0.973 | 1.158 | 0.177 |
+| channel_referral | 1.033 | 0.902 | 1.184 | 0.636 |
+| initial_plan_pro | 1.020 | 0.936 | 1.112 | 0.649 |
+| initial_seats | 1.006 | 0.999 | 1.014 | 0.087 |
+
+![Km By Initial Plan](outputs/figures/km_by_initial_plan.png)
+
+![Km By Channel](outputs/figures/km_by_channel.png)
+
+![Cox Hazard Ratios](outputs/figures/cox_hazard_ratios.png)
+
+## Churn prediction: baseline and improved features
+
+Snapshots are split by calendar time and signup cohort. Customer IDs occur in exactly one split. Training labels mature before validation starts; validation labels mature before test starts. Final model settings are selected on validation and refit on train plus validation. The test block is evaluated after selection. Cox risk scores for training rows are out-of-fold by customer; validation and test scores use Cox models fitted only on the training period. The 90-day label requires three fully observed future months. Confidence intervals resample customers 200 times.
+
+| Model | Metric | Test value | 95% CI lower | 95% CI upper |
+| --- | --- | --- | --- | --- |
+| baseline_logistic | roc_auc | 0.5872 | 0.5668 | 0.6034 |
+| baseline_logistic | pr_auc | 0.1078 | 0.0988 | 0.1186 |
+| baseline_logistic | brier | 0.2421 | 0.2398 | 0.2444 |
+| baseline_logistic | top_decile_lift | 1.3572 | 1.1135 | 1.5332 |
+| improved_logistic | roc_auc | 0.5945 | 0.5755 | 0.6124 |
+| improved_logistic | pr_auc | 0.1119 | 0.1020 | 0.1234 |
+| improved_logistic | brier | 0.2357 | 0.2326 | 0.2380 |
+| improved_logistic | top_decile_lift | 1.4806 | 1.2928 | 1.6496 |
+| improved_gradient_boosting | roc_auc | 0.5915 | 0.5716 | 0.6088 |
+| improved_gradient_boosting | pr_auc | 0.1124 | 0.1038 | 0.1250 |
+| improved_gradient_boosting | brier | 0.2361 | 0.2336 | 0.2388 |
+| improved_gradient_boosting | top_decile_lift | 1.4806 | 1.2868 | 1.6642 |
+
+| Improved model | Metric | Baseline value | Improved value | Relative improvement | Improvement CI lower | Improvement CI upper |
+| --- | --- | --- | --- | --- | --- | --- |
+| improved_logistic | roc_auc | 0.5872 | 0.5945 | 1.24% | -0.59% | 3.47% |
+| improved_logistic | pr_auc | 0.1078 | 0.1119 | 3.81% | -1.83% | 10.84% |
+| improved_logistic | brier | 0.2421 | 0.2357 | 2.66% | 2.24% | 3.05% |
+| improved_logistic | top_decile_lift | 1.3572 | 1.4806 | 9.09% | -4.92% | 30.78% |
+| improved_gradient_boosting | roc_auc | 0.5872 | 0.5915 | 0.73% | -1.94% | 3.22% |
+| improved_gradient_boosting | pr_auc | 0.1078 | 0.1124 | 4.31% | -4.53% | 13.09% |
+| improved_gradient_boosting | brier | 0.2421 | 0.2361 | 2.49% | 1.86% | 3.16% |
+| improved_gradient_boosting | top_decile_lift | 1.3572 | 1.4806 | 9.09% | -6.52% | 29.02% |
+
+| Signup cohort | Customers | Snapshots | Baseline AUC | Improved logistic AUC | Logistic relative AUC change | Improved gradient boosting AUC | Gradient boosting relative AUC change |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2025Q1 | 1503 | 10943 | 0.5924 | 0.6027 | 1.73% | 0.5974 | 0.83% |
+| 2025Q2 | 1764 | 8473 | 0.5846 | 0.5824 | -0.38% | 0.5803 | -0.74% |
+| 2025Q3 | 1637 | 3282 | 0.5720 | 0.5819 | 1.72% | 0.5929 | 3.65% |
+
+Average relative AUC change across scoreable signup quarters: logistic **1.02%**, gradient boosting **1.25%**.
+
+| Feature | Validation permutation importance | Standard deviation |
+| --- | --- | --- |
+| company_size | 0.05395 | 0.00688 |
+| billing_cycle | 0.05028 | 0.01524 |
+| cox_risk_score | 0.02698 | 0.00577 |
+| acquisition_channel | 0.01055 | 0.00399 |
+| payment_failures_3m | 0.00870 | 0.00298 |
+| seats | 0.00428 | 0.00433 |
+| tenure_months | 0.00123 | 0.00072 |
+| km_hazard | 0.00115 | 0.00618 |
+| recent_contraction_flag | 0.00069 | 0.00045 |
+| recent_expansion_flag | 0.00000 | 0.00000 |
+| discount_flag | -0.00001 | 0.00011 |
+| cohort_historical_retention | -0.00035 | 0.00068 |
+| usage_trend_3m | -0.00044 | 0.00139 |
+| mrr | -0.00391 | 0.01179 |
+| plan | -0.00892 | 0.00777 |
+
+In this run, the improved logistic model had point estimates improved for all four reported metrics: roc_auc, pr_auc, brier, top_decile_lift; Bootstrap improvement intervals included zero for roc_auc, pr_auc, top_decile_lift. Its average signup-quarter AUC change was 1.02%; gradient boosting averaged 1.25%. Logistic AUC improved in 2 of 3 scored test signup quarters, and the remaining quarter did not improve. The leading validation permutation feature was `company_size`. Cox associations were strongest for billing_cycle_monthly (1.73), company_size_smb (1.67), company_size_mid (1.28). The simulator explicitly changes churn hazard with tenure, plan, billing cycle, company size, usage, discounts, and payment failures, so these are properties of the simulation and not evidence about a real company. Improvements are simulation-specific and can vary across metrics and signup cohorts.
+
+![Churn Roc](outputs/figures/churn_roc.png)
+
+![Churn Precision Recall](outputs/figures/churn_precision_recall.png)
+
+![Churn Calibration](outputs/figures/churn_calibration.png)
+
+![Churn Cohort Auc](outputs/figures/churn_cohort_auc.png)
+
 ## Dashboard and Power BI
 
 [Open the standalone dashboard](dashboard/index.html). A `.pbix` file is **not included**; the preview and Power BI CSV model use the same simulated outputs. Follow [the Power BI build guide](powerbi/BUILD_GUIDE.md).
 
 ## Limitations
 
-This project uses simulated data. Retention is measured at month-start intervals, churn is the first inactive month after the last active month, and post-horizon outcomes are censored. Reactivation is recorded as a new active spell after an inactive gap. LTV uses the configured gross margin and does not include customer-specific service costs. No churn prediction or survival model is claimed by this pipeline.
+This project uses simulated data; survival and churn-model results describe only this simulator and are not real-company estimates. Retention is measured at month-start intervals, churn is the first inactive month after the last active month, and post-horizon outcomes are censored. Reactivation is recorded as a new active spell after an inactive gap. LTV uses the configured gross margin and does not include customer-specific service costs. Model improvement can vary by metric and signup cohort; no outcome was tuned toward a target.
 
 ## Reproducibility and structure
 
-Python 3.11.18, seed 42. Measured pipeline runtime: 28.52 seconds. Run `make setup` followed by `make all`.
+Python 3.11.18, seed 42. Measured pipeline runtime: 74.27 seconds. Run `make setup` followed by `make all`.
 
 ```text
 .github/workflows/ci.yml
@@ -207,9 +343,16 @@ data/raw/.gitkeep
 data/warehouse/.gitkeep
 notebooks/01_walkthrough.ipynb
 outputs/figures/arpa_trend.png
+outputs/figures/churn_calibration.png
+outputs/figures/churn_cohort_auc.png
+outputs/figures/churn_precision_recall.png
+outputs/figures/churn_roc.png
 outputs/figures/churn_trend.png
 outputs/figures/cohort_logo_heatmap.png
 outputs/figures/cohort_nrr_heatmap.png
+outputs/figures/cox_hazard_ratios.png
+outputs/figures/km_by_channel.png
+outputs/figures/km_by_initial_plan.png
 outputs/figures/ltv_cac_channel.png
 outputs/figures/mrr_movements.png
 outputs/figures/mrr_trend.png
@@ -225,10 +368,23 @@ outputs/tables/07_cohort_retention.csv
 outputs/tables/08_segment_breakdowns.csv
 outputs/tables/audit.txt
 outputs/tables/cac_by_channel_month.csv
+outputs/tables/churn_calibration.csv
+outputs/tables/churn_feature_importance.csv
+outputs/tables/churn_model_by_cohort.csv
+outputs/tables/churn_model_comparison.csv
+outputs/tables/churn_model_metrics.csv
+outputs/tables/churn_model_test_predictions.csv
+outputs/tables/churn_risk_panel.csv
 outputs/tables/cohort_retention_monthly.csv
 outputs/tables/cohort_retention_quarterly.csv
+outputs/tables/cox_hazard_ratios.csv
+outputs/tables/cox_ph_check.csv
 outputs/tables/diagnosis.txt
 outputs/tables/empirical_cohort_ltv.csv
+outputs/tables/km_billing_cycle.csv
+outputs/tables/km_channel.csv
+outputs/tables/km_company_size.csv
+outputs/tables/km_initial_plan.csv
 outputs/tables/logo_retention_matrix.csv
 outputs/tables/ltv_cac_by_channel.csv
 outputs/tables/mrr_monthly.csv
@@ -240,14 +396,22 @@ outputs/tables/retention_by_channel.csv
 outputs/tables/retention_by_plan.csv
 outputs/tables/retention_churn.csv
 outputs/tables/segment_breakdowns.csv
+outputs/tables/survival_concordance.csv
+outputs/tables/survival_customers.csv
+outputs/tables/survival_logrank.csv
+outputs/tables/survival_summary.csv
 powerbi/BUILD_GUIDE.md
+powerbi/data/dim_channel.csv
 powerbi/data/dim_customer.csv
 powerbi/data/dim_date.csv
+powerbi/data/dim_plan.csv
 powerbi/data/fact_cac_channel_month.csv
+powerbi/data/fact_churn_risk.csv
 powerbi/data/fact_cohort_retention.csv
 powerbi/data/fact_mrr_monthly.csv
 powerbi/data/fact_mrr_movements.csv
 powerbi/data/fact_segments.csv
+powerbi/data/fact_survival_customer.csv
 powerbi/measures.dax
 pytest.ini
 requirements.txt
@@ -261,12 +425,14 @@ sql/06_cac_ltv_cac.sql
 sql/07_cohort_retention.sql
 sql/08_segment_breakdowns.sql
 src/__init__.py
+src/churn_model.py
 src/cohorts.py
 src/metrics_pandas.py
 src/reconcile.py
 src/report.py
 src/run_pipeline.py
 src/simulator.py
+src/survival.py
 src/warehouse.py
 tests/__init__.py
 tests/conftest.py
