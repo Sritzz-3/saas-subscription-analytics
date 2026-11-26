@@ -1,0 +1,6 @@
+// Total MRR
+Total MRR = SUM(fact_mrr_monthly[mrr])
+// ARR
+ARR = [Total MRR] * 12
+// Monthly recurring revenue growth
+MoM MRR Growth % = DIVIDE([Total MRR] - CALCULATE([Total MRR], DATEADD(dim_date[Date], -1, MONTH)), CALCULATE([Total MRR], DATEADD(dim_date[Date], -1, MONTH)))

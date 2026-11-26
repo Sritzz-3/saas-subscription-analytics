@@ -107,4 +107,6 @@ Data is simulated. Churn is a period end reason; reactivation is represented as 
 `make setup` then `make all`. Python 3.11, seed {cfg['seed']}; pipeline runtime {results['runtime_seconds']:.1f}s.
 """)
  con.close()
+ from src.report import render
+ render(root)
 if __name__=='__main__': run()
