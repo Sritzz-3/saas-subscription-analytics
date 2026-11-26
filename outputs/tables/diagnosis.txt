@@ -1,0 +1,41 @@
+Pre-fix diagnosis
+a) The former simulator drew one terminal churn outcome rather than a monthly hazard. It could label a terminal period as churn while leaving end_date NULL; churn therefore had no observable first-inactive month and was treated as censored. In the pre-fix raw period file, 3,161 terminal rows were labeled churn, all with NULL end_date.
+b) The old end_date was an exclusive boundary for closed plan periods, but the terminal-churn branch set it to NULL. The old report used adjacent MRR changes and showed 0.00% latest logo churn because no next-month absence was recorded for those accounts. The horizon itself must be censored: no churn after the final observed month is inferred.
+c) The old config had no monthly churn hazard; a 58% terminal draw was not a monthly rate. Corrected configured baseline monthly hazards before modifiers are SMB 3.20%, mid-market 2.20%, enterprise 1.20%; annual multiplier 0.55; early tenure multiplier 1.75 decaying over 6.0 months toward 0.65. Realized churn by first-inactive month follows:
+d) The old NRR/GRR labels used a one-month adjacent ratio and were not trailing-12-month cohort metrics. Corrected monthly NRR/GRR use the prior active cohort; trailing-12-month NRR/GRR hold fixed customers active 12 months earlier and compare their current revenue with opening revenue. New customer revenue is excluded.
+  2023-01: NA (no opening base)
+  2023-02: 0.000%
+  2023-03: 0.000%
+  2023-04: 1.653%
+  2023-05: 2.094%
+  2023-06: 1.748%
+  2023-07: 3.061%
+  2023-08: 2.682%
+  2023-09: 2.446%
+  2023-10: 2.036%
+  2023-11: 2.967%
+  2023-12: 2.467%
+  2024-01: 2.429%
+  2024-02: 2.768%
+  2024-03: 2.297%
+  2024-04: 2.060%
+  2024-05: 2.153%
+  2024-06: 2.763%
+  2024-07: 2.825%
+  2024-08: 2.586%
+  2024-09: 2.473%
+  2024-10: 3.039%
+  2024-11: 2.783%
+  2024-12: 2.564%
+  2025-01: 2.446%
+  2025-02: 2.548%
+  2025-03: 2.349%
+  2025-04: 2.512%
+  2025-05: 2.609%
+  2025-06: 2.494%
+  2025-07: 2.195%
+  2025-08: 2.509%
+  2025-09: 2.145%
+  2025-10: 2.417%
+  2025-11: 2.712%
+  2025-12: 2.318%

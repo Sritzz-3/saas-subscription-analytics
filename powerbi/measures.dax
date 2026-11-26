@@ -1,6 +1,17 @@
-// Total MRR
+// Revenue and movement measures
 Total MRR = SUM(fact_mrr_monthly[mrr])
-// ARR
 ARR = [Total MRR] * 12
-// Monthly recurring revenue growth
+New MRR = SUM(fact_mrr_movements[new_mrr])
+Expansion MRR = SUM(fact_mrr_movements[expansion_mrr])
+Reactivation MRR = SUM(fact_mrr_movements[reactivation_mrr])
+Contraction MRR = SUM(fact_mrr_movements[contraction_mrr])
+Churned MRR = SUM(fact_mrr_movements[churned_mrr])
+Net New MRR = [New MRR] + [Expansion MRR] + [Reactivation MRR] - [Contraction MRR] - [Churned MRR]
+NRR = AVERAGE(fact_mrr_monthly[nrr_t12])
+GRR = AVERAGE(fact_mrr_monthly[grr_t12])
+Logo Churn Rate = AVERAGE(fact_mrr_monthly[logo_churn])
+ARPA = DIVIDE([Total MRR], SUM(fact_mrr_monthly[active_customers]))
+LTV = AVERAGE(fact_mrr_monthly[ltv])
+CAC = DIVIDE(SUM(fact_cac_channel_month[spend]), SUM(fact_cac_channel_month[new_customers]))
+LTV:CAC = DIVIDE([LTV], [CAC])
 MoM MRR Growth % = DIVIDE([Total MRR] - CALCULATE([Total MRR], DATEADD(dim_date[Date], -1, MONTH)), CALCULATE([Total MRR], DATEADD(dim_date[Date], -1, MONTH)))

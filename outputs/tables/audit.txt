@@ -1,0 +1,14 @@
+Component | Audit status
+sql/00_schema.sql | implemented and executed
+sql/01_mrr_monthly.sql | implemented and executed
+sql/02_mrr_movements.sql | implemented and executed
+sql/03_retention_nrr_grr.sql | implemented and executed
+sql/04_churn_rates.sql | implemented and executed
+sql/05_arpa_ltv.sql | implemented and executed
+sql/06_cac_ltv_cac.sql | implemented and executed
+sql/07_cohort_retention.sql | implemented and executed
+sql/08_segment_breakdowns.sql | implemented and executed
+src/metrics_pandas.py | independent pandas calculations
+src/reconcile.py | monthly and cohort SQL/Pandas comparison, fails above 1e-6 relative
+src/cohorts.py | monthly and quarterly cohorts, plan/channel curves
+tests | simulator, SQL/Pandas reconciliation, bridge, cohorts, report checks
