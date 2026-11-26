@@ -1,0 +1,18 @@
+segment_type,group_a,group_b,test,p_value,test_statistic,p_value_bonferroni,p_value_holm,multiple_comparison_note
+initial_plan,basic,enterprise,log-rank,0.0005969930112070229,11.785330232303815,0.01014888119051939,0.007760909145691298,Holm and Bonferroni adjusted across all group-pair tests
+initial_plan,basic,pro,log-rank,0.22498374007726077,1.4722962900266519,1.0,1.0,Holm and Bonferroni adjusted across all group-pair tests
+initial_plan,enterprise,pro,log-rank,0.007821220540026768,7.073959981784183,0.13296074918045506,0.09385464648032121,Holm and Bonferroni adjusted across all group-pair tests
+billing_cycle,annual,monthly,log-rank,1.0419146976741909e-36,160.1639279546723,1.7712549860461243e-35,1.7712549860461243e-35,Holm and Bonferroni adjusted across all group-pair tests
+channel,organic,outbound,log-rank,0.11658785417497322,2.46257040516602,1.0,1.0,Holm and Bonferroni adjusted across all group-pair tests
+channel,organic,paid_search,log-rank,0.8581061580934011,0.031964242746394665,1.0,1.0,Holm and Bonferroni adjusted across all group-pair tests
+channel,organic,partner,log-rank,0.12656714467317584,2.3341120343976773,1.0,1.0,Holm and Bonferroni adjusted across all group-pair tests
+channel,organic,referral,log-rank,0.25121914309962035,1.3165111955662123,1.0,1.0,Holm and Bonferroni adjusted across all group-pair tests
+channel,outbound,paid_search,log-rank,0.11927810465009982,2.426774494241076,1.0,1.0,Holm and Bonferroni adjusted across all group-pair tests
+channel,outbound,partner,log-rank,0.011282105059347,6.4203322644197955,0.19179578600889902,0.124103155652817,Holm and Bonferroni adjusted across all group-pair tests
+channel,outbound,referral,log-rank,0.840351317098193,0.04057973469479539,1.0,1.0,Holm and Bonferroni adjusted across all group-pair tests
+channel,paid_search,partner,log-rank,0.20802856794191232,1.5850932968869473,1.0,1.0,Holm and Bonferroni adjusted across all group-pair tests
+channel,paid_search,referral,log-rank,0.24241461150578786,1.3664972845073542,1.0,1.0,Holm and Bonferroni adjusted across all group-pair tests
+channel,partner,referral,log-rank,0.03042888927235168,4.68489691703735,0.5172911176299786,0.3042888927235168,Holm and Bonferroni adjusted across all group-pair tests
+company_size,enterprise,mid,log-rank,7.663902967963371e-11,42.3417476586084,1.302863504553773e-09,1.072946415514872e-09,Holm and Bonferroni adjusted across all group-pair tests
+company_size,enterprise,smb,log-rank,1.0174868926617527e-23,100.80014856754492,1.7297277175249795e-22,1.6279790282588043e-22,Holm and Bonferroni adjusted across all group-pair tests
+company_size,mid,smb,log-rank,1.1134100678315913e-11,46.11799627946906,1.8927971153137052e-10,1.6701151017473868e-10,Holm and Bonferroni adjusted across all group-pair tests

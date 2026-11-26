@@ -1,0 +1,2 @@
+train_signup_through,test_signup_after,train_customers,test_customers,test_concordance_index
+2025-01,2025-02,5840,6160,0.6027127821934883

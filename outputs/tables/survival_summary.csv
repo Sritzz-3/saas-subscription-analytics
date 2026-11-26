@@ -1,0 +1,14 @@
+segment_type,segment,customers,events,median_survival_months,median_defined
+initial_plan,basic,5639,1412,,False
+initial_plan,enterprise,1330,275,,False
+initial_plan,pro,5031,1209,,False
+billing_cycle,annual,2935,457,,False
+billing_cycle,monthly,9065,2439,32.0,True
+channel,organic,4668,1086,,False
+channel,outbound,2069,533,34.0,True
+channel,paid_search,2452,599,,False
+channel,partner,1474,331,,False
+channel,referral,1337,347,,False
+company_size,enterprise,836,92,,False
+company_size,mid,3083,632,,False
+company_size,smb,8081,2172,32.0,True
