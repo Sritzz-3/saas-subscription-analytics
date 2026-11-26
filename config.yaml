@@ -3,3 +3,18 @@ customers: 12000
 start: '2023-01-01'
 months: 36
 gross_margin: 0.78
+simulation:
+  monthly_logo_hazard:
+    smb_monthly: 0.032
+    mid_monthly: 0.022
+    enterprise_monthly: 0.012
+    annual_multiplier: 0.55
+    early_tenure_multiplier: 1.75
+    tenure_decay_months: 6
+    tenure_floor_multiplier: 0.65
+  reactivation_probability: 0.025
+  plan_change_hazard: 0.085
+  period_change_months: [4, 9]
+  price_increase_month: '2024-07'
+  price_increase_fraction: 0.30
+  price_increase_pct: 0.08
