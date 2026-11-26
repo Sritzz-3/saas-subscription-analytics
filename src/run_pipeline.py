@@ -14,6 +14,8 @@ from src.metrics_pandas import calculate
 from src.reconcile import reconcile
 from src.cohorts import build_cohorts, segment_breakdowns
 from src.report import render
+from src.survival import fit_survival
+from src.churn_model import run_churn_model
 
 logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
 
@@ -33,6 +35,10 @@ def run():
     if not np.allclose(bridge.opening_mrr+bridge.new_mrr+bridge.expansion_mrr+bridge.reactivation_mrr-bridge.contraction_mrr-bridge.churned_mrr,bridge.closing_mrr,rtol=1e-10,atol=1e-6):
         raise AssertionError('MRR movement bridge identity failed')
     max_abs,max_rel,reconciliation=reconcile(sql,pandas)
+    logging.info('Fitting customer-level survival models')
+    survival=fit_survival(tables,cfg,out_dir='outputs')
+    logging.info('Training and evaluating churn models on time-separated customer cohorts')
+    churn=run_churn_model(tables,pandas,survival,cfg,out_dir='outputs')
     cohort_monthly.to_csv(out/'tables/cohort_retention_monthly.csv',index=False)
     cohort_monthly.pivot(index='signup_month',columns='months_since_signup',values='logo_retention').to_csv(out/'tables/logo_retention_matrix.csv')
     cohort_monthly.pivot(index='signup_month',columns='months_since_signup',values='nrr').to_csv(out/'tables/nrr_matrix.csv')
@@ -48,10 +54,13 @@ def run():
     Path(out/'tables/diagnosis.txt').write_text('\n'.join(diag)+'\n')
     audit=['Component | Audit status']
     audit.extend('{} | implemented and executed'.format('sql/{:02d}_{}.sql'.format(i,name)) for i,name in enumerate(['schema','mrr_monthly','mrr_movements','retention_nrr_grr','churn_rates','arpa_ltv','cac_ltv_cac','cohort_retention','segment_breakdowns']))
-    audit.extend(['src/metrics_pandas.py | independent pandas calculations','src/reconcile.py | monthly and cohort SQL/Pandas comparison, fails above 1e-6 relative','src/cohorts.py | monthly and quarterly cohorts, plan/channel curves','tests | simulator, SQL/Pandas reconciliation, bridge, cohorts, report checks'])
+    audit.extend(['src/metrics_pandas.py | independent pandas calculations','src/reconcile.py | monthly and cohort SQL/Pandas comparison, fails above 1e-6 relative','src/cohorts.py | monthly and quarterly cohorts, plan/channel curves','src/survival.py | Kaplan-Meier, log-rank, Cox PH, PH checks, concordance','src/churn_model.py | customer-grouped time split, baseline/improved models, bootstrap and importance','tests | simulator, SQL/Pandas reconciliation, bridge, cohort, censoring, leakage, split and metric checks'])
     Path(out/'tables/audit.txt').write_text('\n'.join(audit)+'\n')
     monthly=pandas['monthly']; moves=pandas['movements']; latest=monthly.iloc[-1]; channel=pandas['channel']; valid=channel.ltv_cac.dropna()
-    results={'customers':len(tables['customers']),'subscription_periods':len(tables['subscription_periods']),'latest_month':latest.month,'latest_mrr':float(latest.mrr),'latest_arr':float(latest.arr),'latest_nrr':float(latest.nrr_t12),'latest_grr':float(latest.grr_t12),'latest_nrr_monthly':float(latest.nrr_monthly),'latest_grr_monthly':float(latest.grr_monthly),'monthly_logo_churn':float(latest.logo_churn),'monthly_revenue_churn':float(latest.revenue_churn),'arpa':float(latest.arpa),'gross_margin':float(cfg['gross_margin']),'ltv':float(latest.ltv),'ltv_cac':float(valid.mean()) if len(valid) else None,'max_reconciliation_absolute_difference':max_abs,'max_reconciliation_relative_difference':max_rel,'seed':int(cfg['seed']),'runtime_seconds':float(time.monotonic()-started),'sql_pandas_tolerance':1e-6}
+    hazard_order=survival['hazards'].assign(effect=survival['hazards'].hazard_ratio.map(lambda x:abs(np.log(x)))).sort_values('effect',ascending=False).head(3)
+    ph=survival['ph_check']; ph_col='ph_violation_at_0_05' if 'ph_violation_at_0_05' in ph else None
+    model_metrics=churn['metrics'].replace({np.nan:None}).to_dict('records'); comparisons=churn['comparison'].replace({np.nan:None}).to_dict('records')
+    results={'customers':len(tables['customers']),'subscription_periods':len(tables['subscription_periods']),'latest_month':latest.month,'latest_mrr':float(latest.mrr),'latest_arr':float(latest.arr),'latest_nrr':float(latest.nrr_t12),'latest_grr':float(latest.grr_t12),'latest_nrr_monthly':float(latest.nrr_monthly),'latest_grr_monthly':float(latest.grr_monthly),'monthly_logo_churn':float(latest.logo_churn),'monthly_revenue_churn':float(latest.revenue_churn),'arpa':float(latest.arpa),'gross_margin':float(cfg['gross_margin']),'ltv':float(latest.ltv),'ltv_cac':float(valid.mean()) if len(valid) else None,'max_reconciliation_absolute_difference':max_abs,'max_reconciliation_relative_difference':max_rel,'survival_median_months':float(survival['median_survival_months']) if np.isfinite(survival['median_survival_months']) else None,'survival_test_concordance':float(survival['test_concordance']) if np.isfinite(survival['test_concordance']) else None,'survival_train_signup_cutoff':survival['train_signup_cutoff'],'survival_logrank_tests':len(survival['logrank']),'survival_logrank_holm_significant':int((survival['logrank'].p_value_holm<.05).sum()) if len(survival['logrank']) else 0,'cox_ph_violations':int(ph[ph_col].fillna(False).sum()) if ph_col else None,'top_hazard_ratios':[{'feature':str(r.feature),'hazard_ratio':float(r.hazard_ratio),'ci_lower':float(r.ci_lower),'ci_upper':float(r.ci_upper),'p_value':float(r.p_value)} for r in hazard_order.itertuples()],'churn_test_metrics':model_metrics,'churn_model_comparisons':comparisons,'cohort_average_relative_improvement':{k:(float(v) if np.isfinite(v) else None) for k,v in churn['cohort_average_improvement'].items()},'test_model':churn['chosen_improved_model'],'split_customer_counts':{k:int(v) for k,v in churn['panel'].groupby('split').customer_id.nunique().items()},'seed':int(cfg['seed']),'runtime_seconds':float(time.monotonic()-started),'sql_pandas_tolerance':1e-6}
     (out/'results.json').write_text(json.dumps(results,indent=2,allow_nan=False))
     # Clean static figures at 150 dpi; never use an interactive backend.
     def line(name,title,columns,ylabel):
@@ -71,7 +80,14 @@ def run():
     fig,ax=plt.subplots(figsize=(10,4.5)); last=moves.tail(12); net=last.new_mrr+last.expansion_mrr+last.reactivation_mrr-last.contraction_mrr-last.churned_mrr; ax.bar(last.month,net,color=['#2a9d8f' if x>=0 else '#e76f51' for x in net]); ax.axhline(0,color='black',lw=.7); ax.set(title='Net MRR movements by month (last 12 months)',xlabel='Month',ylabel='Net MRR'); ax.tick_params(axis='x',rotation=55); fig.tight_layout(); fig.savefig(out/'figures/mrr_movements.png',dpi=150); plt.close(fig)
     fig,ax=plt.subplots(figsize=(8,4)); ax.bar(channel.channel,channel.ltv_cac,color='#2878b5'); ax.set(title='LTV:CAC by acquisition channel',xlabel='Channel',ylabel='Ratio'); ax.tick_params(axis='x',rotation=25); fig.tight_layout(); fig.savefig(out/'figures/ltv_cac_channel.png',dpi=150); plt.close(fig)
     # Power BI exports and offline dashboard use the same calculated tables/results.
-    Path('powerbi/data/fact_mrr_monthly.csv').write_text(monthly.to_csv(index=False)); Path('powerbi/data/fact_mrr_movements.csv').write_text(moves.to_csv(index=False)); Path('powerbi/data/fact_cohort_retention.csv').write_text(cohort_monthly.to_csv(index=False)); Path('powerbi/data/fact_segments.csv').write_text(segments.to_csv(index=False)); Path('powerbi/data/fact_cac_channel_month.csv').write_text(pandas['cac'].to_csv(index=False)); Path('powerbi/data/dim_customer.csv').write_text(tables['customers'].to_csv(index=False)); Path('powerbi/data/dim_date.csv').write_text(pd.DataFrame({'month':monthly.month,'Date':pd.to_datetime(monthly.month+'-01')}).to_csv(index=False))
+    Path('powerbi/data/fact_mrr_monthly.csv').write_text(monthly.to_csv(index=False)); Path('powerbi/data/fact_mrr_movements.csv').write_text(moves.to_csv(index=False)); Path('powerbi/data/fact_cohort_retention.csv').write_text(cohort_monthly.to_csv(index=False)); Path('powerbi/data/fact_segments.csv').write_text(segments.to_csv(index=False)); Path('powerbi/data/fact_cac_channel_month.csv').write_text(pandas['cac'].to_csv(index=False)); Path('powerbi/data/fact_survival_customer.csv').write_text(survival['customers'].to_csv(index=False))
+    risk_cols=['customer_id','month','signup_cohort','label','baseline_logistic_risk','improved_logistic_risk','improved_gradient_boosting_risk','tenure_months','km_hazard','cox_risk_score']
+    churn['test'][risk_cols].to_csv('powerbi/data/fact_churn_risk.csv',index=False)
+    Path('powerbi/data/dim_customer.csv').write_text(tables['customers'].to_csv(index=False)); Path('powerbi/data/dim_date.csv').write_text(pd.DataFrame({'month':monthly.month,'Date':pd.to_datetime(monthly.month+'-01')}).to_csv(index=False))
+    Path('powerbi/data/dim_plan.csv').write_text(pd.DataFrame({'plan':sorted(tables['customers'].initial_plan.unique())}).to_csv(index=False))
+    Path('powerbi/data/dim_channel.csv').write_text(pd.DataFrame({'channel':sorted(tables['customers'].acquisition_channel.unique())}).to_csv(index=False))
+    for csv_path in Path('powerbi/data').glob('*.csv'):
+        if csv_path.stat().st_size>5*1024*1024: raise ValueError('Power BI export exceeds 5 MB: {}'.format(csv_path))
     Path('powerbi/measures.dax').write_text("""// Revenue and movement measures
 Total MRR = SUM(fact_mrr_monthly[mrr])
 ARR = [Total MRR] * 12
@@ -88,15 +104,24 @@ ARPA = DIVIDE([Total MRR], SUM(fact_mrr_monthly[active_customers]))
 LTV = AVERAGE(fact_mrr_monthly[ltv])
 CAC = DIVIDE(SUM(fact_cac_channel_month[spend]), SUM(fact_cac_channel_month[new_customers]))
 LTV:CAC = DIVIDE([LTV], [CAC])
+At-Risk Customers = DISTINCTCOUNT(fact_survival_customer[customer_id])
+Observed Churn Events = SUM(fact_survival_customer[event])
+Average Test Churn Risk = AVERAGE(fact_churn_risk[improved_logistic_risk])
 MoM MRR Growth % = DIVIDE([Total MRR] - CALCULATE([Total MRR], DATEADD(dim_date[Date], -1, MONTH)), CALCULATE([Total MRR], DATEADD(dim_date[Date], -1, MONTH)))
 """)
     Path('powerbi/BUILD_GUIDE.md').write_text("""# Power BI build guide
 
-Import every CSV in `powerbi/data` and the measures in `powerbi/measures.dax`. Mark `dim_date[Date]` as the date table. Create one-to-many relationships from `dim_date[month]` to monthly fact tables and from `dim_customer[customer_id]` to customer-grain facts. The exports include monthly revenue and movements, signup-month retention, segment metrics, and channel/month CAC. Build Executive Overview, MRR Movements, Cohort Retention, and Segments pages. Use line charts for MRR and retention, a diverging column chart for the MRR bridge, a matrix for cohort retention, and bars for segment and LTV:CAC comparisons. The dashboard preview uses the same outputs. A `.pbix` file is not included.
+Import every CSV in `powerbi/data` and the measures in `powerbi/measures.dax`. Mark `dim_date[Date]` as the date table. Create one-to-many relationships from `dim_date[month]` to monthly fact tables, `dim_customer[customer_id]` to customer-grain facts, `dim_plan[plan]` to plan-segment rows, and `dim_channel[channel]` to channel-segment rows. The exports include monthly revenue and movements, signup-month retention, segment metrics, channel/month CAC, customer survival outcomes, and held-out churn risk. Build Executive Overview, MRR Movements, Cohort Retention, Survival, Churn Risk, and Segments pages. Use line charts for MRR and retention, a diverging column chart for the MRR bridge, a matrix for cohort retention, KM curves for survival, and bars for segment and LTV:CAC comparisons. The dashboard preview uses the same outputs. A `.pbix` file is not included.
 """)
-    imgs=''.join('<section><h2>{}</h2><img alt="{}" src="data:image/png;base64,{}"></section>'.format(p.stem.replace('_',' ').title(),p.stem,base64.b64encode(p.read_bytes()).decode()) for p in sorted((out/'figures').glob('*.png')))
-    cards=''.join('<article><b>{}</b><div>{}</div></article>'.format(k.replace('_',' ').title(),('${:,.2f}'.format(results[k]) if k in ('latest_mrr','latest_arr','arpa','ltv') else '{:.2%}'.format(results[k]) if k in ('latest_nrr','latest_grr','monthly_logo_churn') else '{:.2f}'.format(results[k]) if results[k] is not None else 'NA')) for k in ['latest_mrr','latest_arr','latest_nrr','latest_grr','monthly_logo_churn','arpa','ltv_cac'])
-    Path('dashboard/index.html').write_text('<!doctype html><meta charset="utf-8"><title>SaaS subscription analytics</title><style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;background:#f6f8fb;color:#182230}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1rem}article,section{background:white;padding:1rem;border-radius:12px;box-shadow:0 2px 10px #ccd}article div{font-size:1.5rem;margin-top:.4rem}img{width:100%}</style><h1>Executive overview</h1><main>'+cards+'</main><h1>Retention and cohorts</h1>'+imgs+'<h1>Survival and churn risk</h1><p>Survival curves and predictive churn models are not produced by this pipeline.</p><h1>Segments</h1>')
+    cards_data=[('Latest MRR','${:,.2f}'.format(results['latest_mrr'])),('ARR','${:,.2f}'.format(results['latest_arr'])),('T12 NRR','{:.2%}'.format(results['latest_nrr'])),('T12 GRR','{:.2%}'.format(results['latest_grr'])),('Monthly logo churn','{:.2%}'.format(results['monthly_logo_churn'])),('ARPA','${:,.2f}'.format(results['arpa'])),('Mean channel LTV:CAC','{:.2f}'.format(results['ltv_cac'])),('Baseline test AUC','{:.3f}'.format(float(churn['metrics'].query("model=='baseline_logistic' and metric=='roc_auc'").value.iloc[0]))),('Improved logistic AUC','{:.3f}'.format(float(churn['metrics'].query("model=='improved_logistic' and metric=='roc_auc'").value.iloc[0])))]
+    cards=''.join('<article><b>{}</b><div>{}</div></article>'.format(k,v) for k,v in cards_data)
+    def html_images(names):
+        return ''.join('<article><h3>{}</h3><img alt="{}" src="data:image/png;base64,{}"></article>'.format(n.replace('_',' ').title(),n,base64.b64encode((out/'figures'/n).read_bytes()).decode()) for n in names)
+    executive=html_images(['mrr_trend.png','mrr_movements.png','ltv_cac_channel.png'])
+    retention=html_images(['retention_trend.png','churn_trend.png','cohort_logo_heatmap.png','cohort_nrr_heatmap.png'])
+    risk=html_images(['km_by_initial_plan.png','km_by_channel.png','cox_hazard_ratios.png','churn_roc.png','churn_precision_recall.png','churn_calibration.png','churn_cohort_auc.png'])
+    segments=html_images(['arpa_trend.png'])
+    Path('dashboard/index.html').write_text('<!doctype html><html><meta charset="utf-8"><title>SaaS subscription analytics</title><style>body{font:16px system-ui;max-width:1200px;margin:2rem auto;background:#f6f8fb;color:#182230}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:1rem}article{background:white;padding:1rem;border-radius:12px;box-shadow:0 2px 10px #ccd}article div{font-size:1.5rem;margin-top:.4rem}img{width:100%}</style><h1>Executive</h1><main>'+cards+'</main><div class="grid">'+executive+'</div><h1>Retention and Cohorts</h1><div class="grid">'+retention+'</div><h1>Survival and Churn Risk</h1><div class="grid">'+risk+'</div><h1>Segments</h1><div class="grid">'+segments+'</div></html>')
     from src.report import render
     render(Path('.'))
     results['runtime_seconds']=float(time.monotonic()-started)
